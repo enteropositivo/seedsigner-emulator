@@ -1,14 +1,20 @@
 import io
+import sys
 
 #from picamera import PiCamera
 from PIL import Image
 #from seedsigner.hardware.pivideostream import PiVideoStream
-from seedsigner.emulator.webcamvideostream import WebcamVideoStream
+if sys.platform == "darwin":
+    from seedsigner.emulator.webcamvideostream_mac import WebcamVideoStream
+else:
+    from seedsigner.emulator.webcamvideostream import WebcamVideoStream
 
 from seedsigner.models.settings import Settings, SettingsConstants
 from seedsigner.models.singleton import Singleton
 
 
+class CameraConnectionError(Exception):
+    pass
 
 class Camera(Singleton):
     _video_stream = None
@@ -28,9 +34,16 @@ class Camera(Singleton):
         if self._video_stream is not None:
             self.stop_video_stream_mode()
 
-        #self._video_stream = PiVideoStream(resolution=resolution,framerate=framerate, format=format)
-        self._video_stream = WebcamVideoStream(resolution=resolution,framerate=framerate, format=format)        
-        self._video_stream.start()
+        if sys.platform == "darwin":
+            try:
+                self._video_stream = WebcamVideoStream(resolution=resolution,framerate=framerate, format=format)
+                self._video_stream.start()
+            except Exception:
+                raise CameraConnectionError()
+        else:
+            #self._video_stream = PiVideoStream(resolution=resolution,framerate=framerate, format=format)
+            self._video_stream = WebcamVideoStream(resolution=resolution,framerate=framerate, format=format)        
+            self._video_stream.start()
 
 
     def read_video_stream(self, as_image=False):
@@ -38,6 +51,8 @@ class Camera(Singleton):
             raise Exception("Must call start_video_stream first.")
 
         if not self._video_stream.hasCamera(): 
+            if sys.platform == "darwin":
+                raise CameraConnectionError()
             raise Exception("Can not open Webcam")
 
         frame = self._video_stream.read()
@@ -63,7 +78,13 @@ class Camera(Singleton):
 
 
     def capture_frame(self):
-        
+        if sys.platform == "darwin":
+            try:
+                frame = WebcamVideoStream.single_frame()
+            except Exception:
+                raise CameraConnectionError()
+            return Image.fromarray(frame).rotate(90 + self._camera_rotation)
+
         frame = WebcamVideoStream.single_frame()
         return Image.fromarray(frame ).rotate(90 + self._camera_rotation)
 
@@ -73,4 +94,3 @@ class Camera(Singleton):
         if self._picamera is not None:
             self._picamera.close()
             self._picamera = None
-

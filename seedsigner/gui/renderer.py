@@ -1,8 +1,12 @@
+import sys
 from PIL import Image, ImageDraw
 from threading import Lock
 
 #from seedsigner.hardware.ST7789 import ST7789
-from seedsigner.emulator.desktopDisplay import desktopDisplay
+if sys.platform == "darwin":
+    from seedsigner.emulator.desktopDisplay_mac import desktopDisplay
+else:
+    from seedsigner.emulator.desktopDisplay import desktopDisplay
 from seedsigner.models.singleton import ConfigurableSingleton
 from seedsigner.models.settings import Settings
 from seedsigner.models.settings_definition import SettingsConstants
@@ -22,6 +26,11 @@ class Renderer(ConfigurableSingleton):
     draw: ImageDraw.ImageDraw = None
     disp = None
     lock = Lock()
+
+
+    @property
+    def is_screenshot_generator(self) -> bool:
+        return False
 
 
     @classmethod
